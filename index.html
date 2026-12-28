@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>የመደመር ጨዋታ</title>
+<meta name="claude:search" content="የመደመር ጨዋታ is an Amharic addition game for children. Players roll dice, type sums into circles and build number pyramids, against each other or the computer; the bigger top number wins.">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef6f3;--paper:#fff;--ink:#17302b;--red:#c92f45;--blue:#2457c5;--sun:#ffc62e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10201d;--paper:#1a302b;--ink:#eef6f3;--red:#ff7a8b;--blue:#86acff}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#10201d;--paper:#1a302b;--ink:#eef6f3;--red:#ff7a8b;--blue:#86acff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.5 "Noto Sans Ethiopic",sans-serif;text-align:center}
+main{max-width:420px;margin:auto;padding:12px}
+h1{margin:8px 0;font-weight:800}
+button{font:800 18px "Noto Sans Ethiopic",sans-serif;border:2px solid var(--ink);border-radius:14px;background:var(--paper);color:var(--ink);padding:10px;cursor:pointer}
+button.go{background:var(--sun);color:#17302b}
+.col{display:grid;gap:12px;margin-top:18px}
+svg{width:100%;max-height:62vh;background:var(--paper);border-radius:18px}
+circle{fill:var(--paper);stroke:var(--ink);stroke-width:2.5}
+circle.now{fill:#8ef5a8}
+circle.from{stroke-width:6;stroke-dasharray:6 3}
+text{font:800 23px sans-serif;text-anchor:middle;dominant-baseline:central;fill:var(--ink)}
+.p0{fill:#ffd400;stroke:#17302b;stroke-width:4.5px;stroke-linejoin:round;paint-order:stroke}#turn.p0{background:var(--sun);color:#17302b;border-radius:12px}.p1{color:var(--blue);fill:var(--blue)}
+#turn{font-weight:800;margin:6px}
+#q{display:flex;gap:10px;justify-content:center;align-items:center;font:800 28px sans-serif;min-height:58px}
+.die{width:52px;height:52px;border:2px solid #17302b;border-radius:12px;background:#fff;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:5px}
+.die i{width:9px;height:9px;border-radius:50%;place-self:center}
+.die i.on{background:#17302b}
+#ans{min-width:64px;border-bottom:4px solid var(--sun)}
+#msg{min-height:52px;margin:4px;font-size:15px}
+#pad{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<section id="gate" style="max-width:360px;margin:auto;padding:24px">
+<h1>የመደመር ጨዋታ</h1><p id="gm">የማግበሪያ ኮድዎን ያስገቡ።</p>
+<input id="code" maxlength="8" autocapitalize="characters" autocomplete="off" style="width:100%;font:800 24px monospace;text-align:center;padding:10px;margin-bottom:12px">
+<button class="go" id="act">አግብር</button></section>
+<main hidden>
+<section id="start">
+<h1>የመደመር ጨዋታ</h1>
+<p>ዳይስ ጣል፣ ደምር፣ ክቦቹን ሙላ። መሃል ላይ ትልቅ ድምር ያደረሰ ያሸንፋል!</p>
+<div class="col">
+<div style="display:grid;grid-template-columns:56px 1fr 56px;gap:8px;align-items:center"><button id="down" aria-label="ደረጃ ቀንስ">−</button><b id="lv"></b><button id="up" aria-label="ደረጃ ጨምር">+</button></div>
+<button id="md"></button>
+<button class="go" id="play">ጨዋታ ጀምር</button>
+</div>
+</section>
+<section id="game" hidden>
+<div id="turn"></div>
+<svg id="board" role="img" aria-label="የጨዋታ ሰሌዳ"></svg>
+<div id="q"></div>
+<p id="msg" aria-live="polite"></p>
+<button class="go" id="roll">ዳይስ ጣል</button>
+<div id="pad"></div>
+<p><button id="back">አዲስ ጨዋታ</button></p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const L=[[3,1],[4,1],[5,2],[6,2],[6,3]];let lv=3,k=2,cpu=true,n,cells,turn,dice,typed,tries,stars,over,timer;
+function labels(){$('lv').textContent=`ደረጃ ${lv+1}፦ ${L[lv][0]} ክብ፣ ${L[lv][1]} ዳይስ`;$('down').disabled=!lv;$('up').disabled=lv==4;$('down').style.opacity=lv?1:.35;$('up').style.opacity=lv<4?1:.35;$('md').textContent=cpu?'ከኮምፒውተር ጋር':'ሁለት ልጆች'}
+$('down').onclick=()=>{lv--;labels()};
+$('up').onclick=()=>{lv++;labels()};
+$('md').onclick=()=>{cpu=!cpu;labels()};
+const name=p=>cpu?(p?'ኮምፒውተር':'አንተ'):(p?'ሰማያዊ':'ቢጫ');
+const next=()=>{for(let r=0;r<n;r++){const i=cells[turn][r].indexOf(null);if(i>=0)return[r,i]}};
+const target=()=>{const[r,i]=next();return r?cells[turn][r-1][i]+cells[turn][r-1][i+1]:dice&&dice.reduce((a,b)=>a+b)};
+const isCpu=()=>cpu&&turn==1;
+$('play').onclick=()=>{[n,k]=L[lv];cells=[0,1].map(()=>Array.from({length:n},(_,r)=>Array(n-r).fill(null)));turn=0;stars=[0,0];over=false;$('start').hidden=true;$('game').hidden=false;begin()};
+let armed=false;
+$('back').onclick=()=>{if(!over&&!armed){armed=true;$('back').textContent='ለመውጣት እንደገና ንካ';setTimeout(()=>{armed=false;$('back').textContent='አዲስ ጨዋታ'},2500);return}armed=false;clearTimeout(timer);$('back').textContent='አዲስ ጨዋታ';$('game').hidden=true;$('start').hidden=false};
+function draw(){
+ const H=(n-2)*108+200,m=H/2,f=cells.map(c=>c[n-1][0]),w=over&&f[0]!==f[1]?(f[0]>f[1]?0:1):null;
+ let s=`<circle class="${w===0?'s0':''} ${!over&&next()[0]==n-1?'now':''}" cx="180" cy="${m}" r="32"/>`;
+ if(over)s+=`<text class="${w===null?'':'p'+w}" x="180" y="${m}">${Math.max(...f)}</text>`;
+ f.forEach((v,p)=>{if(v!==null)s+=`<text class="p${p}" x="${p?100:260}" y="${m}">${v}</text>`});
+ for(let p=0;p<2;p++)for(let r=0;r<n-1;r++)for(let i=0;i<n-r;i++){
+  const x=180+(i-(n-r-1)/2)*59,y=p?30+r*54:H-30-r*54,v=cells[p][r][i];
+  let c='';
+  if(!over&&p==turn){const[a,b]=next();if(r==a&&i==b)c='now';else if(a&&r==a-1&&(i==b||i==b+1))c='from'}
+  s+=`<circle class="s${p} ${c}" cx="${x}" cy="${y}" r="24"/>`+(v===null?'':`<text class="p${p}" style="${c=='now'&&p?'fill:#17302b':''}" x="${x}" y="${y}">${v}</text>`)
+ }
+ $('board').setAttribute('viewBox',`0 0 360 ${H}`);$('board').innerHTML=s;
+}
+const die=v=>{const m=[[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]][v-1];return'<span class="die">'+[...Array(9)].map((_,k)=>`<i class="${m.includes(k)?'on':''}"></i>`).join('')+'</span>'};
+function question(){
+ const[r,i]=next();let h='';
+ if(!r&&dice)h=dice.map(die).join('<span>+</span>')+(k==1?'<span>ቁጥሩ፦</span>':'<span>=</span>');
+ if(r)h=`<span>${cells[turn][r-1][i]} + ${cells[turn][r-1][i+1]} =</span>`;
+ if(h)h+=`<span id="ans">${typed||'?'}</span>`;
+ $('q').innerHTML=h;
+}
+function begin(){
+ dice=null;typed='';tries=0;
+ const r=next()[0];
+ $('turn').className='p'+turn;$('turn').textContent='ተራ፦ '+name(turn);
+ $('roll').hidden=!!r||isCpu();
+ $('pad').hidden=!r||isCpu();
+ $('msg').textContent=isCpu()?'ኮምፒውተሩ እያሰበ ነው…':r?'የተሰመሩትን ሁለት ቁጥሮች ደምር።':'ዳይስ ጣል።';
+ draw();question();
+ if(isCpu())timer=setTimeout(()=>{if(!r)roll();timer=setTimeout(()=>place(target()),1500)},700);
+}
+function roll(){
+ dice=Array.from({length:k},()=>1+Math.floor(Math.random()*6));
+ question();$('roll').hidden=true;
+ if(!isCpu()){$('pad').hidden=false;$('msg').textContent=k==1?'ነጥቦቹን ቁጠርና ጻፍ።':'ዳይሶቹን ደምር።'}
+}
+$('roll').onclick=roll;
+function place(v){
+ const[r,i]=next();cells[turn][r][i]=v;
+ if(cells.every(c=>c[n-1][0]!==null))return finish();
+ turn=1-turn;begin();
+}
+function check(){
+ if(!typed||isCpu())return;
+ const t=target();
+ if(+typed===t){if(!tries)stars[turn]++;$('pad').hidden=true;$('msg').textContent='ጎበዝ! ትክክል ነው ⭐';draw();timer=setTimeout(()=>place(t),900);return}
+ tries++;typed='';question();
+ let hint='እንደገና ሞክር።';
+ if(tries>1&&next()[0]==0&&k!=2){hint=k==1?'ፍንጭ፦ ነጥቦቹን አንድ በአንድ ቁጠር።':`ፍንጭ፦ መጀመሪያ ${dice[0]} + ${dice[1]} ደምር፣ ከዚያ ${dice[2]} ጨምር።`}
+ else if(tries>1){const[r,i]=next(),[a,b]=r?[cells[turn][r-1][i],cells[turn][r-1][i+1]]:[dice[0],dice[1]||0];
+  hint=t<=20?`ፍንጭ፦ ከ${Math.max(a,b)} ጀምረህ ${Math.min(a,b)} ወደፊት ቁጠር።`:`ፍንጭ፦ አስሮችን ደምር ${a-a%10} + ${b-b%10}፣ ከዚያ አንዶችን ${a%10} + ${b%10}።`}
+ $('msg').textContent=hint;
+}
+['1','2','3','4','5','6','7','8','9','0','⌫','✓'].forEach(k=>{
+ const b=document.createElement('button');b.textContent=k;if(k=='✓')b.className='go';
+ b.onclick=()=>{if(k=='✓')return check();typed=k=='⌫'?typed.slice(0,-1):(typed+k).slice(0,3);question()};
+ $('pad').append(b)
+});
+function finish(){
+ over=true;draw();
+ const[a,b]=cells.map(c=>c[n-1][0]);
+ $('turn').className='';$('turn').textContent=a==b?'እኩል ወጣችሁ! 🤝':`🏆 አሸናፊ፦ ${name(a>b?0:1)}`;
+ $('q').textContent=`${a} ${a>b?'>':a<b?'<':'='} ${b}`;
+ $('msg').textContent=`በመጀመሪያ ሙከራ የተመለሱ፦ ${name(0)} ⭐${stars[0]}`+(cpu?'':`፣ ${name(1)} ⭐${stars[1]}`);
+ $('pad').hidden=$('roll').hidden=true;
+}
+labels();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+(()=>{const g=id=>document.getElementById(id),m=document.querySelector('main');
+const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}},set=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let dev=get('dev');if(!dev){dev=Date.now().toString(36)+Math.random().toString(36).slice(2,12);set('dev',dev)}
+const open_=()=>{g('gate').hidden=true;m.hidden=false};
+async function check(code,saved){
+ g('gm').textContent='በማረጋገጥ ላይ…';
+ try{const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  const{data,error}=await db.rpc('activate',{p_code:code,p_device:dev});
+  if(error)throw error;
+  if(data){set('code',code);set('exp',data);open_()}else{set('exp','');g('gm').textContent='ኮዱ ትክክል አይደለም፣ ጊዜው አልቋል ወይም በሌላ መሳሪያ ተይዟል። ካደሱ በኋላ ኮዱን እንደገና ያስገቡ።'}
+ }catch(e){if(saved&&Date.parse(get('exp'))>Date.now())open_();else g('gm').textContent='መገናኘት አልተቻለም። ኢንተርኔትዎን አረጋግጠው እንደገና ይሞክሩ።'}
+}
+g('act').onclick=()=>check(g('code').value.trim().toUpperCase());
+if(get('code'))check(get('code'),true);
+})();
+</script>
+</body>
+</html>

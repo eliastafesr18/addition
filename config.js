@@ -1,0 +1,2 @@
+const SUPABASE_URL = 'https://tcjakjimpenaxmampbqe.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRjamFramltcGVuYXhtYW1wYnFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0NjYzMjEsImV4cCI6MjExNDA0MjMyMX0.4WgixdfqSUd97WpR4cPmZlBX5d13PlJSgf4n8cMvF7I';
